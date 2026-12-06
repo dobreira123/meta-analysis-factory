@@ -1,11 +1,13 @@
 # 統合分析「論文工廠」專案範本（Meta-Analysis Factory Template）
 
-一套開箱即用、**問答式（「做一段、問一次」）**的統合分析自動化研究範本，相容 **Antigravity**（亦相容 Claude Code / Cursor）。
+一套開箱即用、**問答式（「做一段、問一次」）**的統合分析自動化研究範本，**同時原生支援 Antigravity（`.agents/skills/`）與 Claude Code（`.claude/skills/` + `CLAUDE.md`）**！
 
 ## 包含內容
 ```text
 .
-├── .agents/skills/
+├── .agents/skills/         # Antigravity 自動偵測路徑
+├── .claude/skills/         # Claude Code 自動偵測路徑
+├── CLAUDE.md               # Claude Code 專案自動載入指南
 │   ├── ma-search-screen/   # 階段一：問答檢索、550B 雙輪精篩、OA PDF 下載
 │   ├── ma-extract-code/    # 階段二：PDF 全文讀取、頁碼溯源、β→r 換算與編碼
 │   └── ma-analyze-write/   # 階段三：隨機效果統合分析統計與零幻覺論文寫作
