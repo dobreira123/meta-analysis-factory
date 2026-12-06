@@ -1,0 +1,11 @@
+# 嚴格排除個人私密 API 金鑰
+.env
+*.env.local
+
+# 排除暫存與個人研究產出
+__pycache__/
+*.pyc
+pdfs/*.pdf
+outputs/*.csv
+outputs/*.xlsx
+outputs/*.pptx
