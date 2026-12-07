@@ -2,10 +2,12 @@
 .env
 *.env.local
 
-# 排除暫存與個人研究產出
+# 排除暫存檔
 __pycache__/
 *.pyc
-pdfs/*.pdf
-outputs/*.csv
-outputs/*.xlsx
-outputs/*.pptx
+
+# 排除個人研究產出（含子資料夾，如 outputs/stats/），僅保留空資料夾佔位檔
+pdfs/*
+!pdfs/.gitkeep
+outputs/*
+!outputs/.gitkeep
