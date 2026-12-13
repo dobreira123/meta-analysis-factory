@@ -7,14 +7,14 @@
 .
 ├── .agents/skills/         # Antigravity 自動偵測路徑（內容同 .claude/skills/）
 ├── .claude/skills/         # Claude Code 自動偵測路徑
-│   ├── ma-search-screen/   # 階段一：問答檢索、550B 雙輪精篩、OA PDF 下載
-│   ├── ma-extract-code/    # 階段二：PDF 全文讀取、頁碼溯源、β→r 換算與編碼
-│   └── ma-analyze-write/   # 階段三：隨機效果統合分析統計與零幻覺論文寫作
+│   ├── ma-search-screen/   # 階段一：布林檢索、LLM 篩選（失敗明確標記 PARSE_ERROR）、OA PDF 下載
+│   ├── ma-extract-code/    # 階段二：PDF 全文擷取 + verify_coding.py 逐筆回原文核對
+│   └── ma-analyze-write/   # 階段三：研究層級聚合、構念白名單、隨機效果統合分析與寫作
 ├── CLAUDE.md               # Claude Code 專案自動載入指南（含三層文獻驗證規範）
 ├── pdfs/                   # 放置下載之論文 PDF
 ├── outputs/                # 自動存放檢索清單、PRISMA、編碼表、統計報表與草稿
 ├── .env.example            # 空白 API 金鑰範本（不含原開發者金鑰）
-├── requirements.txt        # 階段二 PDF 解析相依套件
+├── requirements.txt        # 相依套件（PyMuPDF、pandas、numpy、scipy）
 └── README.md
 ```
 
@@ -29,7 +29,7 @@
 ### 2. 設定你自己的高科大 IAI API Key
 1. 將 `.env.example` 複製並改名為 **`.env`**。
 2. 登入高科大 IAI 系統（`https://www.iai.nkust.edu.tw/portal/app/apikey`）申請你自己的 `sk-...` 金鑰並填入 `.env` 中的 `NKUST_API_KEY=`（每位同學各自享有每月 $400 USD 免費額度，互不影響）。
-3. 安裝階段二 PDF 解析套件（僅需安裝一次）：
+3. 安裝相依套件（僅需安裝一次；階段二讀 PDF 需要 PyMuPDF，階段二核對與階段三統計需要 pandas、numpy、scipy）：
    ```powershell
    pip install -r requirements.txt
    ```
@@ -41,3 +41,22 @@
 - 階段三：「啟動統合分析第三步 `ma-analyze-write`」
 
 > **建議加裝官方插件**：在 Antigravity Marketplace 搜尋安裝 **Scientific Literature**（Google 官方），可額外強化文獻檢索與完稿後的 `citation-checker` 引用真偽稽核。
+
+## v2.1 更新重點（2026-12）
+
+這一版的改進來自第一篇論文的實際使用經驗（176 篇研究），每一項都對應一個實際踩過的問題。
+
+| 階段 | 改進 | 解決的問題 |
+|---|---|---|
+| 階段一 | LLM 回應空白或無法解析時自動重試，仍失敗就標記 `PARSE_ERROR`，並可用 `--rescreen-errors` 補跑 | 舊版會默默填成 Maybe，導致符合條件的研究被漏掉 |
+| 階段二 | 新增 `verify_coding.py`：每個數值回 PDF 原文核對頁碼、正負號與樣本數，並辨識 HTMT 比值與 √AVE | 模型可能捏造數值、標錯頁碼，或把 HTMT 誤當相關係數 |
+| 階段二 | 同一路徑同時有 r 與 β 時，β 標為 `superseded_by_r` | 同一效果被重複計算 |
+| 階段三 | 不分方向的配對合併（`A -> B` 與 `B -> A` 視為同一組） | 同一配對被拆成兩組 |
+| 階段三 | 同一研究在同一配對有多筆效果量時，以 Fisher z 平均、N 取最大值，只算一次 | 研究被重複計算，信賴區間過窄 |
+| 階段三 | `--construct-mapping` 搭配 `--construct-rules`：以白名單／黑名單審查構念對應，並輸出排除清單 | 「態度」被當成滿意度、「焦慮」被當成風險等過寬對應 |
+| 階段三 | `--merge-outcomes "CI,BI=INT"`：合併結果變項 | 持續使用意圖與行為意圖分開計算 |
+| 階段三 | 主分析只用原始 r，含 β 換算的結果另存為敏感度分析 | β 換算值混入主分析 |
+
+> **注意**：`ma-analyze-write/scripts/construct_rules.example.json` 是第一篇論文（生成式 AI 使用意圖）用的規則，只供參考。換新題目時，請依自己的構念定義重寫 `allow`／`deny` 規則。
+
+各階段的完整指令與參數寫在各 Skill 的 `SKILL.md` 中，AI 會在對應階段自動依照執行。
