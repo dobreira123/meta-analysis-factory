@@ -223,6 +223,8 @@ def main():
     ap.add_argument("--merge-outcomes", default="", help="Optional outcome merge spec, e.g. 'CI,BI=INT'")
     ap.add_argument("--include-beta-in-main", action="store_true", help="Include beta_converted in main analysis (default: r-only main + separate sensitivity file)")
     args = ap.parse_args()
+    if bool(args.construct_mapping) != bool(args.construct_rules):
+        ap.error("--construct-mapping and --construct-rules must be given together (whitelist would otherwise be silently skipped)")
 
     os.makedirs(args.output_dir, exist_ok=True)
     raw = pd.read_csv(args.input, dtype=str).fillna("")
@@ -237,8 +239,19 @@ def main():
 
     df["r"] = pd.to_numeric(df["r"], errors="coerce")
     df["N"] = pd.to_numeric(df["N"], errors="coerce")
-    df = df.dropna(subset=["r", "N"])
-    df = df[df["N"] > 3]
+    drop_reasons = {
+        "r_not_numeric": df["r"].isna(),
+        "N_missing": df["r"].notna() & df["N"].isna(),
+        "abs_r_ge_1": df["r"].notna() & df["N"].notna() & (df["r"].abs() >= 1),
+        "N_le_3": df["r"].notna() & df["N"].notna() & (df["r"].abs() < 1) & (df["N"] <= 3),
+    }
+    dropped = {k: int(v.sum()) for k, v in drop_reasons.items() if int(v.sum()) > 0}
+    if dropped:
+        print("DROPPED invalid OK rows (r/N unusable):", dropped)
+    bad = pd.Series(False, index=df.index)
+    for v in drop_reasons.values():
+        bad |= v
+    df = df[~bad].copy()
 
     keep_set, valid_codes = None, None
     if args.construct_mapping and args.construct_rules:
@@ -259,6 +272,9 @@ def main():
     print(f"Study-level aggregation: {len(main_raw)} rows -> {len(agg_main)} unique (study x pair) effects (collapsed {multi_count} multi-row pairs via Fisher z mean).")
 
     res_main = run_on_agg(agg_main, min_k=args.min_k)
+    if res_main.empty:
+        print(f"WARNING: main analysis produced 0 pairs (no pair reached k >= {args.min_k} with r-only data). "
+              "Check status/source_type filters; beta-only studies appear only in the sensitivity file.")
     main_csv = os.path.join(args.output_dir, "meta_results.csv")
     res_main.to_csv(main_csv, index=False, encoding="utf-8-sig")
 

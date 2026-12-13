@@ -29,11 +29,13 @@ description: >-
 python <SKILL_DIR>/scripts/run_meta_analysis.py \
   --input outputs/03_coding_sheet_verified.csv \
   --construct-mapping outputs/03_construct_mapping.csv \
-  --construct-rules <SKILL_DIR>/scripts/construct_rules.example.json \
+  --construct-rules outputs/construct_rules.json \
   --merge-outcomes CI,BI=INT \
   --output-dir outputs/stats
 ```
-腳本會自動執行四道防線：(1) 印出並擋下所有非 `OK` 紀錄（`FABRICATED_OR_NOT_FOUND`、`HTMT_NOT_R`、`NEEDS_REVIEW`、`superseded_by_r`）；(2) 依外部 `construct_rules.json` 過濾不符白名單／黑名單之構念對應並輸出 `04_construct_exclusions.csv`；(3) 將正反箭頭正規化為無方向配對（如 `PEOU|PU`），並依 `study_id × pair` 在 Fisher's $z$ 空間取平均、$N$ 取最大值，保證每篇研究於每配對只算 1 筆（輸出 `04_analysis_input.csv`）；(4) 預設主分析採純 `r`、另存 `meta_results_sensitivity.csv` 納入 `beta_converted`。暫停向使用者報告結果並確認無誤後才進入撰稿。
+> **構念規則檔**：`construct_rules.example.json` 是第一篇論文（生成式 AI 使用意圖，構念代碼 PU、PEOU、SAT、TRUST、RISK、AIL、IQ、CONF、CI、BI）用的範例規則，**不可直接套用到新題目**。換題目時，先依新研究的構念定義複製一份（例如 `outputs/construct_rules.json`），重寫每個構念的 `allow`（可接受的原文名稱關鍵字）與 `deny`（要排除的名稱），並請使用者確認後再執行。`--construct-mapping` 與 `--construct-rules` 必須同時提供，只給其中一個時程式會直接報錯。
+
+腳本會自動執行四道防線：(1) 印出並擋下所有非 `OK` 紀錄（`FABRICATED_OR_NOT_FOUND`、`HTMT_NOT_R`、`NEEDS_REVIEW`、`superseded_by_r`）；(2) 依外部 `construct_rules.json` 過濾不符白名單／黑名單之構念對應並輸出 `04_construct_exclusions.csv`；(3) 將正反箭頭正規化為無方向配對（如 `PEOU|PU`），並依 `study_id × pair` 在 Fisher's $z$ 空間取平均、$N$ 取最大值，保證每篇研究於每配對只算 1 筆（輸出 `04_analysis_input.csv`）；(4) 預設主分析採純 `r`、另存 `meta_results_sensitivity.csv` 納入 `beta_converted`。另外會印出因數值無效而被排除的筆數（r 非數值、N 缺漏、|r| ≥ 1、N ≤ 3），請寫進方法章或 PRISMA 說明；若主分析沒有任何配對達到 k ≥ 3，會印出警告。暫停向使用者報告結果並確認無誤後才進入撰稿。
 
 ---
 
