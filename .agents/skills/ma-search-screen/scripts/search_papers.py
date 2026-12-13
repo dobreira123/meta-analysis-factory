@@ -13,13 +13,21 @@ def load_env_key(key_name: str) -> str:
     val = os.environ.get(key_name, "").strip()
     if val:
         return val
-    env_path = os.path.join(os.path.expanduser("~"), ".env")
-    if os.path.exists(env_path):
-        with open(env_path, "r", encoding="utf-8") as f:
+    # Project .env (current working directory) first, then the user's home .env.
+    candidates = [
+        os.path.join(os.getcwd(), ".env"),
+        os.path.join(os.path.expanduser("~"), ".env"),
+    ]
+    for env_path in candidates:
+        if not os.path.exists(env_path):
+            continue
+        with open(env_path, "r", encoding="utf-8-sig") as f:
             for line in f:
                 line = line.strip()
                 if line.startswith(f"{key_name}="):
-                    return line.split("=", 1)[1].strip().strip('"').strip("'")
+                    val = line.split("=", 1)[1].strip().strip('"').strip("'")
+                    if val:
+                        return val
     return ""
 
 
@@ -66,6 +74,8 @@ def fetch_openalex(
     open_access_only: bool = False,
     include_conference: bool = False,
     api_key: str = "",
+    title_abstract_only: bool = False,
+    language: str = "",
 ):
     results = []
     per_page = 100
@@ -80,17 +90,23 @@ def fetch_openalex(
         filters.append("primary_location.source.type:journal")
     if open_access_only:
         filters.append("is_oa:true")
+    if language:
+        filters.append(f"language:{language}")
+    if title_abstract_only:
+        # Boolean query matched against titles and abstracts only (not full text).
+        filters.append(f"title_and_abstract.search:{query}")
 
     filter_str = ",".join(filters)
 
     while len(results) < max_results:
         params = {
-            "search": query,
             "filter": filter_str,
             "per-page": min(per_page, max_results - len(results)),
             "cursor": cursor,
             "select": "id,doi,title,publication_year,primary_location,open_access,cited_by_count,abstract_inverted_index,authorships,type",
         }
+        if not title_abstract_only:
+            params["search"] = query
         if api_key:
             params["api_key"] = api_key
         url = "https://api.openalex.org/works?" + urllib.parse.urlencode(params)
@@ -273,6 +289,8 @@ def main():
     parser.add_argument("--open-access-only", action="store_true", help="Only return Open Access papers (OpenAlex)")
     parser.add_argument("--include-conference", action="store_true", help="Include conference proceedings (excluded by default)")
     parser.add_argument("--journal-list", default="", help="Optional CSV whitelist of SSCI/SCI journals")
+    parser.add_argument("--title-abstract-only", action="store_true", help="OpenAlex: match the Boolean query against titles and abstracts only (reproducible PRISMA search)")
+    parser.add_argument("--language", default="", help="OpenAlex language filter, e.g. en")
     parser.add_argument("--source", choices=["auto", "openalex", "crossref"], default="auto", help="Database source")
     parser.add_argument("--output", default="outputs/01_raw_papers.csv", help="Output CSV path")
     args = parser.parse_args()
@@ -292,6 +310,8 @@ def main():
                 args.open_access_only,
                 args.include_conference,
                 api_key=api_key,
+                title_abstract_only=args.title_abstract_only,
+                language=args.language,
             )
             used_source = "OpenAlex"
         except (urllib.error.HTTPError, urllib.error.URLError) as e:

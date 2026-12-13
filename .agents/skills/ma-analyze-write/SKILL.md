@@ -1,43 +1,35 @@
 ---
 name: ma-analyze-write
 description: >-
-  Use this skill when the user has a verified meta-analysis coding sheet (CSV/Excel) and wants to run statistical meta-analysis (Fisher z, random-effects model, heterogeneity Q/I2/Tau2, Egger's test, Fail-Safe N, funnel plots, optional moderator analysis or R metaSEM script) and draft the manuscript strictly following a user-provided specification.
+  Use this skill when the user has a verified meta-analysis coding sheet (03_coding_sheet_verified.csv) and wants to run statistical meta-analysis (Fisher z, random-effects model, Q/I2/Tau2, 95% PI, Egger's test, Fail-Safe N, subgroup moderation, sensitivity analysis, R metaSEM TSSEM) and draft manuscripts programmatically with zero manual number copying.
 ---
 
-# 統合分析階段三：統計整合分析與規格書撰寫（ma-analyze-write）
+# 統合分析階段三：統計整合、MASEM 與程式化撰稿（ma-analyze-write v2）
 
-本 Skill 負責執行嚴謹的統合分析統計運算，並依據使用者的「文章規格書」逐章撰寫論文草稿。
-
-## 階段 3-A：確認分析層次與文章規格書（先問再做）
-開始前，必須先向使用者確認：
-1. **編碼表路徑**（預設 `outputs/03_coding_sheet.csv`）。
+## 階段 3-A：確認分析層次與投稿規格（先問再做）
+1. **驗證後編碼表路徑**：預設 `outputs/03_coding_sheet_verified.csv`（**嚴格僅採用 `status == OK` 之紀錄**）。
 2. **統計分析層次**：
-   - 層次 1（基礎路徑合併，如 Ali et al., 2025）：Fisher's Z 轉換、隨機效果模型（DerSimonian-Laird）、95% 信賴區間、`Q` / `I²` / `Tau²` 異質性檢定、漏斗圖、Egger's 迴歸檢定、Rosenthal Fail-Safe N。
-   - 層次 2（進階調節分析）：針對高度異質性路徑（`I² > 75%`）進行次群組分析（Subgroup Analysis）或後設迴歸。
-   - 層次 3（MASEM，如 Santini et al., 2025）：自動產出可於本機 R 執行的 `metaSEM`（TSSEM 兩階段結構方程模型）腳本。
-3. **文章規格書（Manuscript Specification）**：
-   - 目標期刊與語言（英文／繁體中文）
-   - 章節架構（Abstract, Introduction, Literature Review, Methodology, Results, Discussion, Limitations）
-   - 各章節字數上限／下限
-   - 引用格式（APA 7th、SAGE Harvard 等）
+   - **層次 1（雙變數主分析 ＋ 敏感度分析）**：主分析預設採**純相關係數 `r`**（避免 $\beta$ 換算低估效果量），另獨立輸出納入 `beta_converted` 的敏感度分析結果表（`meta_results_sensitivity.csv`）。報告 $k, N, r$, 95% CI, $z, p, Q, p_Q, I^2, \tau^2$, 95% 預測區間（PI）, Rosenthal Fail-Safe N 與 Egger's test（$k \ge 10$）。
+   - **層次 2（調節分析）**：依意圖類型（BI vs. CI）、地區文化、效果量來源等執行子群組組間異質性檢定（$Q_{\text{between}}$）。
+   - **層次 3（MASEM）**：以本機 R 執行 `metaSEM`（TSSEM 兩階段結構方程模型）；若部分構念配對研究數不足（如 $k < 3$），須合理拆分子模型並於研究限制中透明說明。
+3. **目標期刊與格式規格**：確認語言、目標期刊字數／頁數限制、匿名審查遮蔽需求、中文標楷體（包含標題字型，不可套用預設 MS Gothic）與 APA 第 7 版體例。
 
 ---
 
-## 階段 3-B：執行統計運算與驗證
-1. 執行本 Skill 附帶的統計腳本 [run_meta_analysis.py](./scripts/run_meta_analysis.py)：
-   ```powershell
-   python .agents/skills/ma-analyze-write/scripts/run_meta_analysis.py --input outputs/03_coding_sheet.csv --output-dir outputs/stats
-   ```
-2. 產出檔案：
-   - `outputs/stats/meta_results.csv`（所有路徑之 `k, N, r, LL, UL, z, p, Q, p_Q, I2, Tau2, FailSafeN, Egger_p`）
-   - `outputs/stats/summary_table.md`（可直接貼入論文的 Markdown 表格）
-3. **暫停並向使用者報告統計結果**：
-   - 解讀各路徑效果量強度（依 Cohen, 1988 標準）、異質性與出版偏誤風險。
-   - 確認無誤後才進入論文撰寫。
+## 階段 3-B：執行統計運算並向使用者回報
+```powershell
+python .claude/skills/ma-analyze-write/scripts/run_meta_analysis.py \
+  --input outputs/03_coding_sheet_verified.csv \
+  --construct-mapping outputs/03_construct_mapping.csv \
+  --construct-rules .claude/skills/ma-analyze-write/scripts/construct_rules.example.json \
+  --merge-outcomes CI,BI=INT \
+  --output-dir outputs/stats
+```
+腳本會自動執行四道防線：(1) 印出並擋下所有非 `OK` 紀錄（`FABRICATED_OR_NOT_FOUND`、`HTMT_NOT_R`、`NEEDS_REVIEW`、`superseded_by_r`）；(2) 依外部 `construct_rules.json` 過濾不符白名單／黑名單之構念對應並輸出 `04_construct_exclusions.csv`；(3) 將正反箭頭正規化為無方向配對（如 `PEOU|PU`），並依 `study_id × pair` 在 Fisher's $z$ 空間取平均、$N$ 取最大值，保證每篇研究於每配對只算 1 筆（輸出 `04_analysis_input.csv`）；(4) 預設主分析採純 `r`、另存 `meta_results_sensitivity.csv` 納入 `beta_converted`。暫停向使用者報告結果並確認無誤後才進入撰稿。
 
 ---
 
-## 階段 3-C：依規格書逐章撰寫（每寫一章問一次）
-- **零幻覺數字原則**：內文與表格中的所有統計數值、樣本數、研究篇數，**必須直接取自 `outputs/stats/meta_results.csv` 與 `outputs/02_prisma_counts.md`**，嚴禁手打臆測。
-- **逐章確認**：依序撰寫 Methodology → Results → Discussion & Limitations → Introduction → Abstract；**每完成一章就暫停給使用者審閱與修改**，確認後再撰寫下一章。
-- **完稿引用稽核**：全文定稿後，呼叫 Scientific Literature 插件的 `citation-checker` 與 `citation-check-viewer`，自動驗證所有參考文獻書目與內文主張，避免任何錯誤引用。
+## 階段 3-C：程式化撰稿與零手抄原則
+1. **所有表格、描述統計與圖表數字一律由 Python 腳本直接讀取 `outputs/stats/*.csv` 產生**，嚴禁人工手抄；每次補進新研究重跑後，須掃描全文確認無殘留舊數字。
+2. **圖表依實際列印尺寸繪製**（直式 400 DPI 森林圖／漏斗圖），避免縮放模糊；表格星號 `***` 須避免被 Markdown 語法吃掉。
+3. **三層文獻驗證與完稿稽核**：所有參考文獻須經 Crossref 核對正式卷期年份、作者縮寫與 `Article` 編號（APA 7 統合分析納入文獻須於作者前加 `*`），並照實揭露篩選失敗補跑、反向發現與研究限制。

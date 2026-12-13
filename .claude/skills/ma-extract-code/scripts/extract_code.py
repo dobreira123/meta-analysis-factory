@@ -56,7 +56,7 @@ def peterson_brown_convert(beta: float) -> tuple[float, str]:
     return r, "beta_out_of_range_NEEDS_REVIEW"
 
 
-def call_llm_extract(base_url: str, api_key: str, model: str, filename: str, pdf_text: str, allow_beta: bool) -> dict:
+def call_llm_extract(base_url: str, api_key: str, model: str, filename: str, pdf_text: str, allow_beta: bool, constructs: str = "") -> dict:
     url = base_url.rstrip("/") + "/chat/completions"
     beta_rule = (
         "Priority for effect size: (1) correlation_r from Correlation Matrix; "
@@ -66,10 +66,28 @@ def call_llm_extract(base_url: str, api_key: str, model: str, filename: str, pdf
         else "Extract ONLY correlation_r or fornell_larcker_r (off-diagonal). Do NOT extract beta; if only beta exists, mark value_type='NEEDS_REVIEW'."
     )
 
+    if constructs:
+        target_block = (
+            "Extract quantitative meta-analysis data from the paper text.\n"
+            "Standard constructs (CODE=definition): " + constructs + "\n"
+            "Extract EVERY pairwise effect among these standard constructs that the paper reports "
+            "(for MASEM we need the full correlation matrix among them, not only structural paths). "
+            "Write path as 'A <-> B' for correlations and 'A -> B' for structural betas. "
+            "Map each original construct name to the closest standard code; if a construct does not fit any code, do NOT extract it. "
+            "Also report outcome_type: 'CI' if the dependent variable is continuance/continued-use intention, "
+            "'BI' if behavioral/use/adoption intention, 'BOTH' or 'OTHER'.\n"
+        )
+        extra_schema = '  "outcome_type": "CI | BI | BOTH | OTHER",\n'
+    else:
+        target_block = (
+            "Extract quantitative TAM data from the paper text.\n"
+            "Target standard paths (ONLY extract those actually reported in the paper): "
+            "PU -> AT, PEOU -> AT, PU -> BI, PEOU -> BI.\n"
+        )
+        extra_schema = ""
+
     system_prompt = (
-        "You are a rigorous academic meta-analysis coder. Extract quantitative TAM data from the paper text.\n"
-        "Target standard paths (ONLY extract those actually reported in the paper): "
-        "PU -> AT, PEOU -> AT, PU -> BI, PEOU -> BI.\n"
+        "You are a rigorous academic meta-analysis coder. " + target_block +
         f"{beta_rule}\n"
         "STRICT RULES:\n"
         "1. NEVER fabricate or guess any number. If N or an effect size is missing/unclear, set value=null and value_type='NEEDS_REVIEW'.\n"
@@ -83,6 +101,7 @@ def call_llm_extract(base_url: str, api_key: str, model: str, filename: str, pdf
         '  "ai_technology": "e.g., ChatGPT / AI-based educational applications",\n'
         '  "N": 452,\n'
         '  "N_page": "p. 5, Section 3.1",\n'
+        + extra_schema +
         '  "is_quantitative_tam": true,\n'
         '  "construct_mapping": [\n'
         '    {"original_name": "Perceived Usefulness", "standard_name": "PU"}\n'
@@ -105,7 +124,7 @@ def call_llm_extract(base_url: str, api_key: str, model: str, filename: str, pdf
     payload = {
         "model": model,
         "temperature": 0.0,
-        "max_tokens": 4096,
+        "max_tokens": 8192,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -134,7 +153,7 @@ def call_llm_extract(base_url: str, api_key: str, model: str, filename: str, pdf
     raise ValueError(f"Could not parse JSON from LLM output: {content[:200]}")
 
 
-def process_pdf(pdf_path: str, base_url: str, api_key: str, model: str, allow_beta: bool) -> dict:
+def process_pdf(pdf_path: str, base_url: str, api_key: str, model: str, allow_beta: bool, constructs: str = "") -> dict:
     fname = os.path.basename(pdf_path)
     try:
         text = extract_pdf_text_with_pages(pdf_path)
@@ -143,7 +162,7 @@ def process_pdf(pdf_path: str, base_url: str, api_key: str, model: str, allow_be
                 "filename": fname,
                 "error": "PDF 文字過少（可能為掃描檔），需人工處理",
             }
-        data = call_llm_extract(base_url, api_key, model, fname, text, allow_beta)
+        data = call_llm_extract(base_url, api_key, model, fname, text, allow_beta, constructs)
         data["filename"] = fname
         return data
     except Exception as e:
@@ -158,6 +177,7 @@ def main():
     parser.add_argument("--model", default="Furen-max", help="LLM model name")
     parser.add_argument("--no-beta", action="store_true", help="Exclude beta coefficients (do not convert)")
     parser.add_argument("--workers", type=int, default=3, help="Concurrent workers")
+    parser.add_argument("--constructs", default="", help="Custom standard constructs 'CODE=definition; ...' (extract all pairwise effects among them); default = TAM PU/PEOU/AT/BI paths")
     args = parser.parse_args()
 
     cfg = load_dotenv([os.path.join(os.path.expanduser("~"), ".env"), args.env])
@@ -179,12 +199,12 @@ def main():
 
     results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as ex:
-        futs = [ex.submit(process_pdf, p, base_url, api_key, args.model, allow_beta) for p in pdfs]
+        futs = [ex.submit(process_pdf, p, base_url, api_key, args.model, allow_beta, args.constructs) for p in pdfs]
         for fut in concurrent.futures.as_completed(futs):
             res = fut.result()
             results.append(res)
             status = "ERR" if "error" in res else f"OK ({len(res.get('paths') or [])} paths)"
-            print(f"Processed {res['filename']}: {status}")
+            print(f"Processed {res['filename']}: {status}", flush=True)
 
     results.sort(key=lambda x: x["filename"])
 
@@ -199,7 +219,7 @@ def main():
     ]
 
     for idx, res in enumerate(results, 1):
-        study_id = f"S{idx:02d}"
+        study_id = f"S{idx:03d}"
         fname = res["filename"]
         if "error" in res:
             audit_lines.append(f"## {study_id} | `{fname}`\n- ❌ **處理失敗**：{res['error']}\n")
@@ -227,6 +247,7 @@ def main():
         country = res.get("country") or "NEEDS_REVIEW"
         sample_type = res.get("sample_type") or ""
         ai_tech = res.get("ai_technology") or ""
+        outcome_type = res.get("outcome_type") or ""
         n_val = res.get("N")
         n_page = res.get("N_page") or ""
         overall_note = res.get("overall_note") or ""
@@ -311,6 +332,7 @@ def main():
                     "country": country,
                     "sample_type": sample_type,
                     "ai_technology": ai_tech,
+                    "outcome_type": outcome_type,
                     "status": status,
                     "notes": note,
                 }
@@ -324,10 +346,10 @@ def main():
     coding_csv = os.path.join(args.output_dir, "03_coding_sheet.csv")
     c_fields = [
         "study_id", "filename", "author_year", "path", "r", "raw_value", "N",
-        "source_type", "page_table", "country", "sample_type", "ai_technology", "status", "notes",
+        "source_type", "page_table", "country", "sample_type", "ai_technology", "outcome_type", "status", "notes",
     ]
     with open(coding_csv, "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=c_fields)
+        w = csv.DictWriter(f, fieldnames=c_fields, extrasaction="ignore", restval="")
         w.writeheader()
         w.writerows(coding_rows)
 

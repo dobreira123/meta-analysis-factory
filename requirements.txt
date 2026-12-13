@@ -1,3 +1,7 @@
-# 階段一與階段三僅使用 Python 標準函式庫，無需額外安裝套件
-# 階段二（自動讀取 PDF 全文與頁碼）需安裝 PyMuPDF：
+# 階段一（檢索與篩選）僅使用 Python 標準函式庫
+# 階段二（讀取 PDF 全文、頁碼與逐筆核對 verify_coding.py）：
 pymupdf>=1.24.0
+pandas>=2.0
+# 階段三（隨機效果統合分析 run_meta_analysis.py）：
+numpy>=1.24
+scipy>=1.10

@@ -1,0 +1,26 @@
+{
+  "allow": {
+    "PU": "usefulness|performance expect|utility|유용성|rendimiento",
+    "PEOU": "ease|effort|용이|편의|esfuerzo|\\bpeou\\b",
+    "SAT": "satisf",
+    "TRUST": "trust|credib|confianza",
+    "RISK": "risk|privacy|security|hallucinat",
+    "AIL": "ai literacy|genai literacy|ai self[- ]?efficacy|gen ?ai self[- ]?efficacy|gai self[- ]?efficacy|ai perceived self|^self[- ]?efficacy$|ai proficiency|ai competence|knowledge of ai|basic understanding",
+    "IQ": "quality|informativeness|accura|정확",
+    "CONF": "confirm",
+    "CI": "continu|reuse|intention|의도|의향",
+    "BI": "intention|intención|adoption|desire|의도|의향"
+  },
+  "deny": {
+    "PU": "norm|attitude|barrier|value$|benefit",
+    "PEOU": "barrier|system quality|behaviou?ral control",
+    "SAT": "attitude",
+    "TRUST": "brand|reliability|transparen|privacy",
+    "RISK": "concern|anxiety|cost|sacrifice|limitation|fear|threat|reward|ethical|reason against|trade-off",
+    "AIL": "deficien|computer",
+    "IQ": "system quality|intelligence|decision quality",
+    "CONF": "$^",
+    "CI": "loyalty",
+    "BI": "purchase"
+  }
+}
