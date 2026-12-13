@@ -1,0 +1,9 @@
+# Example (Paper 1, Model A). Label every path you need for indirect effects: b_<FROM>_<TO>.
+# Exogenous variables: fix variances to 1 and free their covariance.
+PU    ~ b_PEOU_PU*PEOU + b_IQ_PU*IQ
+TRUST ~ b_IQ_TRUST*IQ
+SAT   ~ b_PU_SAT*PU
+INT   ~ b_PU_INT*PU + b_PEOU_INT*PEOU + b_TRUST_INT*TRUST + b_SAT_INT*SAT
+IQ ~~ PEOU
+IQ ~~ 1*IQ
+PEOU ~~ 1*PEOU

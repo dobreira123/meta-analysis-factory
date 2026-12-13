@@ -1,0 +1,6 @@
+# One effect per line: name = expression of path labels (Monte Carlo 95% CI).
+ind_PU_SAT_INT    = b_PU_SAT * b_SAT_INT
+ind_IQ_TRUST_INT  = b_IQ_TRUST * b_TRUST_INT
+ind_IQ_PU_SAT_INT = b_IQ_PU * b_PU_SAT * b_SAT_INT
+tot_PU_INT        = b_PU_INT + b_PU_SAT * b_SAT_INT
+tot_IQ_INT        = b_IQ_TRUST * b_TRUST_INT + b_IQ_PU * b_PU_INT + b_IQ_PU * b_PU_SAT * b_SAT_INT

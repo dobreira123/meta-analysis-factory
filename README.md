@@ -7,14 +7,14 @@
 .
 ├── .agents/skills/         # Antigravity 自動偵測路徑（內容同 .claude/skills/）
 ├── .claude/skills/         # Claude Code 自動偵測路徑
-│   ├── ma-search-screen/   # 階段一：布林檢索、LLM 篩選（失敗明確標記 PARSE_ERROR）、OA PDF 下載
+│   ├── ma-search-screen/   # 階段一：布林檢索、LLM 篩選（失敗明確標記 PARSE_ERROR）、κ 一致性檢驗、OA PDF 下載
 │   ├── ma-extract-code/    # 階段二：PDF 全文擷取 + verify_coding.py 逐筆回原文核對
-│   └── ma-analyze-write/   # 階段三：研究層級聚合、構念白名單、隨機效果統合分析與寫作
+│   └── ma-analyze-write/   # 階段三：統合分析、調節分析、MASEM（R）、自動產表與 PRISMA 圖
 ├── CLAUDE.md               # Claude Code 專案自動載入指南（含三層文獻驗證規範）
 ├── pdfs/                   # 放置下載之論文 PDF
 ├── outputs/                # 自動存放檢索清單、PRISMA、編碼表、統計報表與草稿
 ├── .env.example            # 空白 API 金鑰範本（不含原開發者金鑰）
-├── requirements.txt        # 相依套件（PyMuPDF、pandas、numpy、scipy）
+├── requirements.txt        # Python 相依套件；MASEM 另需 R 與 metaSEM
 └── README.md
 ```
 
@@ -29,10 +29,11 @@
 ### 2. 設定你自己的高科大 IAI API Key
 1. 將 `.env.example` 複製並改名為 **`.env`**。
 2. 登入高科大 IAI 系統（`https://www.iai.nkust.edu.tw/portal/app/apikey`）申請你自己的 `sk-...` 金鑰並填入 `.env` 中的 `NKUST_API_KEY=`（每位同學各自享有每月 $400 USD 免費額度，互不影響）。
-3. 安裝相依套件（僅需安裝一次；階段二讀 PDF 需要 PyMuPDF，階段二核對與階段三統計需要 pandas、numpy、scipy）：
+3. 安裝相依套件（僅需安裝一次）：
    ```powershell
    pip install -r requirements.txt
    ```
+   若要做 MASEM，另需安裝 R（4.2 以上），並在 R 中執行 `install.packages(c("metaSEM", "readr", "MASS"))`。
 
 ### 3. 開始執行「論文工廠」
 在 AI 對話框直接輸入：
@@ -60,3 +61,16 @@
 > **注意**：`ma-analyze-write/scripts/construct_rules.example.json` 是第一篇論文（生成式 AI 使用意圖）用的規則，只供參考。換新題目時，請依自己的構念定義重寫 `allow`／`deny` 規則。
 
 各階段的完整指令與參數寫在各 Skill 的 `SKILL.md` 中，AI 會在對應階段自動依照執行。
+
+## v2.2 更新重點（2026-12）
+
+把第一篇論文中另外寫的四項工具也放進 Skill，並用第一篇論文的資料驗證結果一致：
+
+| 階段 | 新工具 | 用途 | 驗證 |
+|---|---|---|---|
+| 階段一 | `kappa_sample.py`、`kappa_score.py` | 分層抽樣產生盲判作答表（可附中文翻譯與關鍵字提示）、計算人工與模型的 Cohen's κ | 重現第一篇論文 κ = .983，95% CI [.949, 1.000] |
+| 階段三 | `run_moderator_analysis.py` | 依結果變項、效果量來源或任一編碼欄位做子群組比較（Q_between） | 兩張調節分析表與論文完全一致 |
+| 階段三 | `run_masem.R` | TSSEM 兩階段 MASEM，模型與間接效果用文字檔指定 | 模型 A、B 的配適度、路徑、間接效果與論文完全一致 |
+| 階段三 | `make_tables.py`、`make_prisma.py` | 從統計輸出直接產生 APA 表格（Markdown／Word）、描述統計與 PRISMA 流程圖 | 主分析 28 列、發表偏誤、敏感度、MASEM 表格與論文一致 |
+
+各工具的範例設定檔放在各 Skill 的 `scripts/examples/`，都是第一篇論文用的，換題目要依新研究改寫。

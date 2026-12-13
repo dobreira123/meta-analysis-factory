@@ -1,0 +1,7 @@
+{
+  "⚠ exclusion type": "systematic review|literature review|scoping review|meta-analy|bibliometric|qualitative|interview|focus group|quasi-experiment|experiment|pre-?test|post-?test|intervention|descriptive|editorial|case study|scale development",
+  "✔ survey/model": "survey|questionnaire|structural equation|\\bsem\\b|pls|smartpls|regression|path analys|amos",
+  "✔ GenAI": "chatgpt|\\bgpt|generative|genai|\\bllms?\\b|large language model|gemini|copilot|claude|deepseek",
+  "? chatbot only": "chatbot|conversational agent|virtual assistant",
+  "✔ intention": "intention|intend|continuance|continued use|willingness to use"
+}

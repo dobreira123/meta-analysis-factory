@@ -1,0 +1,12 @@
+{
+  "PU": "Perceived usefulness",
+  "PEOU": "Perceived ease of use",
+  "SAT": "Satisfaction",
+  "TRUST": "Trust",
+  "IQ": "Information quality",
+  "INT": "Intention",
+  "_last": "INT",
+  "_levels": {"correlation_r": "Correlation matrix", "fornell_larcker_r": "Fornell–Larcker table", "CI": "Continuance intention", "BI": "Behavioral intention"},
+  "_moderators": {"outcome": "Outcome type", "source": "Effect-size source"},
+  "_effects": {"ind_PU_SAT_INT": "PU → SAT → INT", "tot_PU_INT": "PU → INT (total)"}
+}

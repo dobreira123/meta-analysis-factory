@@ -1,7 +1,14 @@
 # 階段一（檢索與篩選）僅使用 Python 標準函式庫
+# 階段一 κ 一致性檢驗（kappa_sample.py、kappa_score.py）：
+pandas>=2.0
+openpyxl>=3.1
+tabulate>=0.9
 # 階段二（讀取 PDF 全文、頁碼與逐筆核對 verify_coding.py）：
 pymupdf>=1.24.0
-pandas>=2.0
-# 階段三（隨機效果統合分析 run_meta_analysis.py）：
+# 階段三（統合分析、調節分析、表格與 PRISMA 圖）：
 numpy>=1.24
 scipy>=1.10
+matplotlib>=3.7
+python-docx>=1.1
+# 階段三 MASEM（run_masem.R）另需 R >= 4.2，並在 R 中執行：
+#   install.packages(c("metaSEM", "readr", "MASS"))

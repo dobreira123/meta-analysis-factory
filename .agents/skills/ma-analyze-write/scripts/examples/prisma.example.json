@@ -1,0 +1,8 @@
+{"steps": [
+  {"stage": "Identification", "main": "Records identified (OpenAlex, title/abstract)\n(n = 1,759)", "side": ["Duplicates removed (n = 5)"]},
+  {"stage": "Screening", "main": "Records screened (LLM-assisted)\n(n = 1,754)", "side": ["Excluded (n = 442)", "Maybe, not assessed (n = 238)"]},
+  {"stage": "Retrieval", "main": "Reports sought for retrieval\n(n = 1,074)", "side": ["Not retrieved (n = 655)"]},
+  {"main": "Full texts assessed and coded\n(n = 419)", "side": ["Excluded (n = 139)\nno target construct 56\nno verifiable effect 59\nconstruct mismatch 20\nprocessing failure 4"]},
+  {"stage": "Included", "main": "Studies with usable effect sizes (k = 280)", "side": ["Beta only (k = 104)\nsensitivity analysis only"]},
+  {"main": "Studies in the main analysis\nk = 176, 715 effects, N = 56,761", "bold": true}
+]}

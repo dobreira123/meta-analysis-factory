@@ -1,7 +1,7 @@
 ---
 name: ma-search-screen
 description: >-
-  Use this skill when the user wants to start a meta-analysis or systematic review by defining research criteria, searching academic literature (via OpenAlex API, Scientific Literature plugin, or imported Scopus/WoS CSV/RIS files), deduplicating results, screening titles/abstracts, and generating PRISMA counts. Always follow an interactive "ask before each stage" workflow.
+  Use this skill when the user wants to start a meta-analysis or systematic review by defining research criteria, searching academic literature (via OpenAlex API, Scientific Literature plugin, or imported Scopus/WoS CSV/RIS files), deduplicating results, screening titles/abstracts, checking LLM-vs-human screening agreement (Cohen's kappa blind sample and scoring), and generating PRISMA counts. Always follow an interactive "ask before each stage" workflow.
 ---
 
 # 統合分析階段一：問答式文獻檢索與篩選（ma-search-screen v2）
@@ -52,7 +52,25 @@ python <SKILL_DIR>/scripts/search_papers.py \
      --prisma outputs/02_prisma_counts.md --model Furen-max --max-tokens 8192 --retries 3
    ```
 2. **檢查 `PARSE_ERROR`**：若 `02_prisma_counts.md` 中仍有 `PARSE_ERROR > 0`，立即執行 `--rescreen-errors` 補跑，避免有效文獻被靜默遺漏。
-3. **評分者間一致性（Cohen's κ）**：建議隨機抽樣 30–50 篇由研究者獨立判讀，計算 κ 值並如實寫入方法章。
+3. **評分者間一致性（Cohen's κ）**：用內建工具做「人工盲判 vs. 模型判定」的一致性檢驗。
+   - **抽樣並產生作答表**（依模型判定比例分層抽樣；作答表不含模型答案，答案另存為 answer key）：
+     ```powershell
+     python <SKILL_DIR>/scripts/kappa_sample.py --screened outputs/02_screened_papers.csv \
+       --out-dir outputs/kappa --prefix R --n 100 --criteria-file <判定標準.txt> \
+       [--translate] [--hints-json <SKILL_DIR>/scripts/examples/kappa_hints.example.json] \
+       [--exclude-key outputs/kappa/kappa_C_answer_key.csv]
+     ```
+     - 評分者讀英文有困難時加 `--translate`（以 `.env` 的 API 忠實翻譯標題與摘要，翻譯時不做任何判斷），方法章須揭露。
+     - `--hints-json` 加一欄關鍵字提示（只是比對字串的閱讀輔助）；範例檔的關鍵字是生成式 AI 題目用的，換題目要改寫。
+     - 建議先做一輪校準（`--prefix C`，約 30–50 篇，可對答案討論），正式輪（`--prefix R`）再用 `--exclude-key` 排除校準輪抽過的紀錄。
+   - **評分者作答**：把 `kappa_<prefix>_blind.xlsx` 交給評分者，在「盲判」分頁逐筆選 Include／Maybe／Exclude。**嚴禁讓評分者打開 `kappa_<prefix>_answer_key.csv`**。
+   - **計算 κ**：
+     ```powershell
+     python <SKILL_DIR>/scripts/kappa_score.py --sheet outputs/kappa/kappa_R_blind.xlsx \
+       --key outputs/kappa/kappa_R_answer_key.csv --out-dir outputs/kappa
+     ```
+     輸出三類與二類的 κ、95% CI、混淆矩陣與不一致清單。不一致清單只能用來裁定與改進判定標準，**不可據此修改原作答**。
+   - **照實報告**：所有輪次（含校準輪與偏低的輪次）都寫進方法章，不可只挑最好的一輪；模型判定來自 PARSE_ERROR 預設值的筆數須另外揭露（`kappa_score.py` 會自動提示）。若一致性高得異常，先確認評分者是獨立作答。
 4. **全文取得**：先以 `download_pdfs.py` 自動下載開放取用 PDF 至 `pdfs/`：
    ```powershell
    python <SKILL_DIR>/scripts/download_pdfs.py \

@@ -89,7 +89,7 @@ def apply_construct_rules(mapping_csv: str, rules_json: str, out_dir: str):
     return keep, set(allow.keys())
 
 
-def prepare_study_level(df: pd.DataFrame, outcome_map: dict, keep_set=None, valid_codes=None):
+def prepare_study_level(df: pd.DataFrame, outcome_map: dict, keep_set=None, valid_codes=None, moderators=()):
     """Normalize unordered pairs, apply optional construct whitelist & outcome merging,
     and aggregate to 1 independent effect size per (study_id, pair) via mean Fisher's z and max(N).
     """
@@ -118,10 +118,12 @@ def prepare_study_level(df: pd.DataFrame, outcome_map: dict, keep_set=None, vali
             "N": float(x["N"]),
             "source_type": x.get("source_type", ""),
             "outcome": outcome_tag,
+            **{f"mod_{m}": str(x.get(m, "") or "").strip() for m in moderators},
         })
 
     if not rows:
-        return pd.DataFrame(columns=["study_id", "pair", "z", "r", "N", "n_rows", "source_type", "outcome"])
+        return pd.DataFrame(columns=["study_id", "pair", "z", "r", "N", "n_rows", "source_type", "outcome"]
+                            + [f"mod_{m}" for m in moderators])
 
     e = pd.DataFrame(rows)
     e["z"] = np.arctanh(np.clip(e["r"].values, -0.999, 0.999))
@@ -132,6 +134,7 @@ def prepare_study_level(df: pd.DataFrame, outcome_map: dict, keep_set=None, vali
         n_rows=("z", "size"),
         source_type=("source_type", lambda s: ";".join(sorted(set(s)))),
         outcome=("outcome", lambda s: "+".join(sorted(set(v for v in s if v)))),
+        **{f"mod_{m}": (f"mod_{m}", lambda s: "+".join(sorted(set(v for v in s if v)))) for m in moderators},
     )
     agg["r"] = np.tanh(agg["z"])
     return agg
@@ -221,6 +224,7 @@ def main():
     ap.add_argument("--construct-mapping", default="", help="Optional 03_construct_mapping.csv for construct whitelist filtering")
     ap.add_argument("--construct-rules", default="", help="Optional JSON file with allow/deny regex rules per standard construct")
     ap.add_argument("--merge-outcomes", default="", help="Optional outcome merge spec, e.g. 'CI,BI=INT'")
+    ap.add_argument("--moderators", default="", help="Comma-separated coding-sheet columns to carry into 04_analysis_input.csv as mod_<col> (for run_moderator_analysis.py), e.g. country,sample_type")
     ap.add_argument("--include-beta-in-main", action="store_true", help="Include beta_converted in main analysis (default: r-only main + separate sensitivity file)")
     args = ap.parse_args()
     if bool(args.construct_mapping) != bool(args.construct_rules):
@@ -266,8 +270,16 @@ def main():
         main_raw = df.copy()
         sens_raw = None
 
-    agg_main = prepare_study_level(main_raw, outcome_map, keep_set, valid_codes)
+    moderators = [m.strip() for m in args.moderators.split(",") if m.strip()]
+    missing = [m for m in moderators if m not in df.columns]
+    if missing:
+        ap.error(f"--moderators column(s) not in coding sheet: {missing}")
+    agg_main = prepare_study_level(main_raw, outcome_map, keep_set, valid_codes, moderators)
     agg_main.to_csv(os.path.join(args.output_dir, "04_analysis_input.csv"), index=False, encoding="utf-8-sig")
+    if len(agg_main):
+        ab = agg_main["pair"].str.split("|", expand=True)
+        agg_main.assign(A=ab[0], B=ab[1])[["study_id", "A", "B", "r", "N", "outcome"]].to_csv(
+            os.path.join(args.output_dir, "masem_input_long.csv"), index=False, encoding="utf-8-sig")
     multi_count = int((agg_main["n_rows"] > 1).sum())
     print(f"Study-level aggregation: {len(main_raw)} rows -> {len(agg_main)} unique (study x pair) effects (collapsed {multi_count} multi-row pairs via Fisher z mean).")
 
@@ -279,7 +291,7 @@ def main():
     res_main.to_csv(main_csv, index=False, encoding="utf-8-sig")
 
     if sens_raw is not None and len(sens_raw) > len(main_raw):
-        agg_sens = prepare_study_level(sens_raw, outcome_map, keep_set, valid_codes)
+        agg_sens = prepare_study_level(sens_raw, outcome_map, keep_set, valid_codes, moderators)
         res_sens = run_on_agg(agg_sens, min_k=args.min_k)
         sens_csv = os.path.join(args.output_dir, "meta_results_sensitivity.csv")
         res_sens.to_csv(sens_csv, index=False, encoding="utf-8-sig")
