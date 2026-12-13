@@ -6,6 +6,14 @@ description: >-
 
 # 統合分析階段三：統計整合、MASEM 與程式化撰稿（ma-analyze-write v2）
 
+> **路徑說明**：以下指令中的 `<SKILL_DIR>` 指**本 SKILL.md 所在的資料夾**，會依安裝方式不同，例如：
+> - 專案範本（Claude Code）：`.claude/skills/ma-analyze-write`
+> - 專案範本（Antigravity）：`.agents/skills/ma-analyze-write`
+> - Antigravity 全域插件：`~/.gemini/config/plugins/meta-analysis-factory/skills/ma-analyze-write`
+> - Claude 桌面版上傳的 Skill：載入時顯示的 Skill 基底目錄
+>
+> 執行前先確認本檔案的實際位置，再把 `<SKILL_DIR>` 換成該路徑；若路徑含空格，請加上引號。`outputs/`、`pdfs/`、`.env` 等**資料路徑則以使用者的研究專案資料夾（目前工作目錄）為準**，不在 Skill 資料夾內。
+
 ## 階段 3-A：確認分析層次與投稿規格（先問再做）
 1. **驗證後編碼表路徑**：預設 `outputs/03_coding_sheet_verified.csv`（**嚴格僅採用 `status == OK` 之紀錄**）。
 2. **統計分析層次**：
@@ -18,10 +26,10 @@ description: >-
 
 ## 階段 3-B：執行統計運算並向使用者回報
 ```powershell
-python .claude/skills/ma-analyze-write/scripts/run_meta_analysis.py \
+python <SKILL_DIR>/scripts/run_meta_analysis.py \
   --input outputs/03_coding_sheet_verified.csv \
   --construct-mapping outputs/03_construct_mapping.csv \
-  --construct-rules .claude/skills/ma-analyze-write/scripts/construct_rules.example.json \
+  --construct-rules <SKILL_DIR>/scripts/construct_rules.example.json \
   --merge-outcomes CI,BI=INT \
   --output-dir outputs/stats
 ```

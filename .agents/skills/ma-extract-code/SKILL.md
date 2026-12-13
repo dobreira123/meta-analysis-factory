@@ -6,6 +6,14 @@ description: >-
 
 # 統合分析階段二：PDF 抽取、回原文自動驗證與構念審查（ma-extract-code v2）
 
+> **路徑說明**：以下指令中的 `<SKILL_DIR>` 指**本 SKILL.md 所在的資料夾**，會依安裝方式不同，例如：
+> - 專案範本（Claude Code）：`.claude/skills/ma-extract-code`
+> - 專案範本（Antigravity）：`.agents/skills/ma-extract-code`
+> - Antigravity 全域插件：`~/.gemini/config/plugins/meta-analysis-factory/skills/ma-extract-code`
+> - Claude 桌面版上傳的 Skill：載入時顯示的 Skill 基底目錄
+>
+> 執行前先確認本檔案的實際位置，再把 `<SKILL_DIR>` 換成該路徑；若路徑含空格，請加上引號。`outputs/`、`pdfs/`、`.env` 等**資料路徑則以使用者的研究專案資料夾（目前工作目錄）為準**，不在 Skill 資料夾內。
+
 本 Skill 嚴格執行「零猜測、全溯源、強制回原文驗證」原則，防範 LLM 擷取階段常見的數值捏造、頁碼偏移、HTMT 誤當相關係數及構念對應過寬等錯誤。
 
 ## 階段 2-A：確認編碼規格（先問再做）
@@ -19,9 +27,14 @@ description: >-
 
 ## 階段 2-B：逐篇擷取與【強制】回原文 PDF 自動驗證
 1. 執行抽取產出初版編碼表 `outputs/03_coding_sheet.csv` 與構念映射表 `outputs/03_construct_mapping.csv`（每筆必附 `page_table`）。
+   ```powershell
+   python <SKILL_DIR>/scripts/extract_code.py \
+     --pdf-dir pdfs --output-dir outputs \
+     --constructs "<CODE=定義; CODE=定義; ...>"
+   ```
 2. **【強制步驟】立即執行 `verify_coding.py` 逐筆回原始 PDF 核對**：
    ```powershell
-   python .claude/skills/ma-extract-code/scripts/verify_coding.py \
+   python <SKILL_DIR>/scripts/verify_coding.py \
      --coding outputs/03_coding_sheet.csv \
      --pdf-dir pdfs \
      --screened outputs/02_screened_papers.csv \

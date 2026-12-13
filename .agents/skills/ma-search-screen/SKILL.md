@@ -6,6 +6,14 @@ description: >-
 
 # 統合分析階段一：問答式文獻檢索與篩選（ma-search-screen v2）
 
+> **路徑說明**：以下指令中的 `<SKILL_DIR>` 指**本 SKILL.md 所在的資料夾**，會依安裝方式不同，例如：
+> - 專案範本（Claude Code）：`.claude/skills/ma-search-screen`
+> - 專案範本（Antigravity）：`.agents/skills/ma-search-screen`
+> - Antigravity 全域插件：`~/.gemini/config/plugins/meta-analysis-factory/skills/ma-search-screen`
+> - Claude 桌面版上傳的 Skill：載入時顯示的 Skill 基底目錄
+>
+> 執行前先確認本檔案的實際位置，再把 `<SKILL_DIR>` 換成該路徑；若路徑含空格，請加上引號。`outputs/`、`pdfs/`、`.env` 等**資料路徑則以使用者的研究專案資料夾（目前工作目錄）為準**，不在 Skill 資料夾內。
+
 本 Skill 實作「做一段、問一次」的互動式統合分析檢索與篩選流程，並整合第一篇正式論文實戰驗證之防呆機制。
 
 ## 執行原則
@@ -27,7 +35,7 @@ description: >-
 
 ## 階段 1-B：執行檢索、去重與回報篇數
 ```powershell
-python .claude/skills/ma-search-screen/scripts/search_papers.py \
+python <SKILL_DIR>/scripts/search_papers.py \
   --query "<布林檢索式>" --year-from 2023 --year-to 2026 \
   --title-abstract-only --language en --max-results 0 \
   --output outputs/01_raw_papers.csv
@@ -39,10 +47,15 @@ python .claude/skills/ma-search-screen/scripts/search_papers.py \
 ## 階段 1-C：標題與摘要篩選、PARSE_ERROR 補跑與 κ 一致性檢驗
 1. 先抽 30 篇小樣本試跑調整判定標準（建議使用 `Furen-max`），確認無系統性誤判再跑全量：
    ```powershell
-   python .claude/skills/ma-search-screen/scripts/screen_papers.py \
+   python <SKILL_DIR>/scripts/screen_papers.py \
      --input outputs/01_raw_papers.csv --output outputs/02_screened_papers.csv \
      --prisma outputs/02_prisma_counts.md --model Furen-max --max-tokens 8192 --retries 3
    ```
 2. **檢查 `PARSE_ERROR`**：若 `02_prisma_counts.md` 中仍有 `PARSE_ERROR > 0`，立即執行 `--rescreen-errors` 補跑，避免有效文獻被靜默遺漏。
 3. **評分者間一致性（Cohen's κ）**：建議隨機抽樣 30–50 篇由研究者獨立判讀，計算 κ 值並如實寫入方法章。
-4. **全文取得**：先以 `download_pdfs.py` 自動下載開放取用 PDF 至 `pdfs/`；未能自動下載者產出人工下載清單交由研究者自行補齊後，再交接給 `ma-extract-code`。
+4. **全文取得**：先以 `download_pdfs.py` 自動下載開放取用 PDF 至 `pdfs/`：
+   ```powershell
+   python <SKILL_DIR>/scripts/download_pdfs.py \
+     --input outputs/02_screened_papers.csv --pdf-dir pdfs --report outputs/03_download_report.md
+   ```
+   未能自動下載者產出人工下載清單交由研究者自行補齊後，再交接給 `ma-extract-code`。
