@@ -2,7 +2,7 @@
 """
 Score a blind sheet produced by kappa_sample.py against its answer key.
 
-Reports Cohen's (1960) kappa with a large-sample 95% CI for:
+Reports Cohen's (1960) kappa with a 95% CI (asymptotic SE of Fleiss, Cohen & Everitt, 1969) for:
   - three categories (Include / Maybe / Exclude),
   - Include vs. not Include,
   - Exclude vs. not Exclude,
@@ -34,7 +34,14 @@ def kappa(a, b, cats):
     if pe >= 1:
         return n, po, float("nan"), float("nan"), float("nan")
     kap = (po - pe) / (1 - pe)
-    se = math.sqrt(po * (1 - po) / (n * (1 - pe) ** 2))
+    # asymptotic SE of Fleiss, Cohen & Everitt (1969), as in SPSS and R irr/psych
+    pij = {(i, j): float(((a == i) & (b == j)).mean()) for i in cats for j in cats}
+    pr = {i: float((a == i).mean()) for i in cats}
+    pc = {j: float((b == j).mean()) for j in cats}
+    v = sum(pij[i, i] * (1 - (pr[i] + pc[i]) * (1 - kap)) ** 2 for i in cats)
+    v += (1 - kap) ** 2 * sum(pij[i, j] * (pc[i] + pr[j]) ** 2 for i in cats for j in cats if i != j)
+    v -= (kap - pe * (1 - kap)) ** 2
+    se = math.sqrt(max(v, 0.0) / (n * (1 - pe) ** 2))
     return n, po, kap, max(-1.0, kap - 1.96 * se), min(1.0, kap + 1.96 * se)
 
 
@@ -51,7 +58,14 @@ def main():
     h = pd.read_excel(args.sheet, sheet_name=args.sheet_name, dtype=str)
     k = pd.read_csv(args.key, dtype=str)
     note_col = "備註" if "備註" in h.columns else None
+    h["編號"] = h["編號"].astype(str).str.strip()
+    k["編號"] = k["編號"].astype(str).str.strip()
     d = h[["編號", args.answer_col] + ([note_col] if note_col else [])].merge(k, on="編號")
+    if len(d) != len(k) or h["編號"].duplicated().any():
+        miss = sorted(set(k["編號"]) - set(h["編號"]))
+        sys.exit(f"作答表與答案檔對不上：答案檔 {len(k)} 筆，對上 {len(d)} 筆；"
+                 f"作答表缺少或改壞的編號：{', '.join(miss[:30]) or '（無）'}；"
+                 f"重複編號：{', '.join(h.loc[h['編號'].duplicated(), '編號'].head(30)) or '（無）'}。請勿修改編號欄。")
     d["human"] = d[args.answer_col].fillna("").astype(str).str.strip().str.capitalize()
     ok = d["human"].isin(CATS)
     if (~ok).any():

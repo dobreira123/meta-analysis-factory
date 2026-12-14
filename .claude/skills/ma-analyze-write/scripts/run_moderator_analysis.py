@@ -110,6 +110,10 @@ def main():
     print(f"Moderator '{args.moderator}' levels {levels}: {len(out)} pairs listed, {n_test} tested, {n_sig} significant (p < .05).")
     if n_test >= 5:
         print("NOTE: several pairs were tested; interpret single significant results cautiously (multiple comparisons).")
+    tested = out[out["Q_between"].notna()] if "Q_between" in out.columns else out.iloc[0:0]
+    small = sum(any(r.get(f"{lv}_k", 99) <= 5 for lv in levels) for _, r in tested.iterrows())
+    if small:
+        print(f"NOTE: {small} tested pair(s) have a level with k <= 5; tau^2 per level is imprecise and power is low.")
     print(f"Saved: {args.output}")
 
 

@@ -80,6 +80,17 @@ write.csv(as.data.frame(s2$coefficients), out("stage2_paths.csv"))
 if (!is.null(opt$indirect)) {
   lines <- trimws(readLines(opt$indirect, warn = FALSE))
   lines <- lines[nchar(lines) > 0 & !startsWith(lines, "#")]
+  bad <- lines[!grepl("^[A-Za-z][A-Za-z0-9_.]*\\s*=\\s*[A-Za-z0-9_.+*/() \t-]+$", lines)]
+  if (length(bad) > 0) stop("--indirect lines may only contain 'name = expression' with path labels, numbers, + - * / and ( ). ",
+                            "Rejected: ", paste(bad, collapse = " | "))
+  allowed <- c(names(coef(st2)), "+", "-", "*", "/", "(")
+  for (l in lines) {
+    syms <- all.names(parse(text = trimws(sub("^[^=]+=", "", l)))[[1]])
+    syms <- syms[is.na(suppressWarnings(as.numeric(syms)))]
+    unknown <- setdiff(syms, allowed)
+    if (length(unknown) > 0) stop("Unknown name(s) in --indirect line '", l, "': ", paste(unknown, collapse = ", "),
+                                  ". Use the path labels defined in the model file.")
+  }
   algebras <- setNames(lapply(lines, function(l) parse(text = trimws(sub("^[^=]+=", "", l)))[[1]]),
                        trimws(sub("=.*$", "", lines)))
   set.seed(as.integer(opt$seed))

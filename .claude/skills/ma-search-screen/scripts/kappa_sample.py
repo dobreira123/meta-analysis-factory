@@ -188,11 +188,22 @@ def main():
         print(f"NOTE: {len(other)} records with non-standard decision {other['decision'].value_counts().to_dict()} "
               "are not sampled (re-screen PARSE_ERROR rows first).")
     pool = s[s["decision"].isin(DECISIONS)].drop_duplicates("_key")
-    used = set()
+    # exclude earlier rounds by DOI AND by normalised title, so a record keyed differently in an old file still matches
+    def doi_of(df):
+        return df.get("doi", pd.Series([""] * len(df), index=df.index)).fillna("").astype(str).str.lower().str.strip()
+
+    def title_of(df):
+        return df["title"].fillna("").astype(str).str.lower().str.replace(r"\W+", "", regex=True)
+
+    used_doi, used_title = set(), set()
     for kf in args.exclude_key:
         k = pd.read_csv(kf, dtype=str).fillna("")
-        used |= set(record_key(k))
-    pool = pool[~pool["_key"].isin(used)]
+        used_doi |= set(doi_of(k)) - {""}
+        used_title |= set(title_of(k)) - {""}
+    before = len(pool)
+    pool = pool[~(doi_of(pool).isin(used_doi) | title_of(pool).isin(used_title))]
+    if args.exclude_key:
+        print(f"Excluded {before - len(pool)} records already used in earlier rounds.")
     if len(pool) < args.n:
         raise SystemExit(f"Only {len(pool)} unused records left; lower --n.")
 

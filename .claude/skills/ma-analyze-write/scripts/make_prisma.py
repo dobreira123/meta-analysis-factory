@@ -34,6 +34,7 @@ INK = "#1f1f1f"
 
 
 def setup_fonts():
+    """Times New Roman for Latin; the first CJK font found for Chinese (known paths first, then any installed CJK font)."""
     fams = ["Times New Roman"]
     for path in ["C:/Windows/Fonts/kaiu.ttf", "C:/Windows/Fonts/msjh.ttc",
                  "/System/Library/Fonts/PingFang.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"]:
@@ -44,6 +45,14 @@ def setup_fonts():
                 break
             except Exception:  # noqa: BLE001
                 pass
+    if len(fams) == 1:
+        hints = ("CJK", "Noto Sans TC", "Noto Serif TC", "Source Han", "WenQuanYi", "Heiti", "Hiragino", "Microsoft JhengHei",
+                 "DFKai", "PMingLiU", "SimSun", "SimHei", "AR PL")
+        cjk = sorted({f.name for f in font_manager.fontManager.ttflist if any(h.lower() in f.name.lower() for h in hints)})
+        if cjk:
+            fams.append(cjk[0])
+        else:
+            print("NOTE: no CJK font found; Chinese labels may show as boxes. Install e.g. Noto Sans CJK TC.")
     plt.rcParams["font.family"] = fams + ["DejaVu Sans"]
     plt.rcParams["axes.unicode_minus"] = False
 
@@ -103,9 +112,18 @@ def main():
         end = (starts[j + 1] - 1) if j + 1 < len(starts) else len(steps) - 1
         top = rows[i][0] + rows[i][3] / 2
         bot = rows[end][0] - rows[end][3] / 2
+        label = steps[i]["stage"]
+        fs = args.fontsize + 1
+        # rotated label length in data units (about 0.075 per point of font size per Latin char, double for CJK)
+        need = sum(2 if ord(ch) > 0x2E80 else 1 for ch in label) * fs * 0.0105 + 0.3
+        room = (top - bot) + GAP - 0.1  # the bar may grow into the gaps above and below
+        if need > room:
+            fs = max(6.0, fs * room / need)
+            need = sum(2 if ord(ch) > 0x2E80 else 1 for ch in label) * fs * 0.0105 + 0.3
+        mid = (top + bot) / 2
+        top, bot = max(top, mid + need / 2), min(bot, mid - need / 2)
         ax.add_patch(FancyBboxPatch((-0.9, bot), 0.55, top - bot, boxstyle="round,pad=0.02", fc="#dbe5f1", ec="none"))
-        ax.text(-0.62, (top + bot) / 2, steps[i]["stage"], rotation=90, ha="center", va="center",
-                fontsize=args.fontsize + 1, weight="bold")
+        ax.text(-0.62, mid, label, rotation=90, ha="center", va="center", fontsize=fs, weight="bold")
 
     fig.subplots_adjust(0, 0, 1, 1)
     ax.set_xlim(-1.0, X_SIDE + W_SIDE / 2 + 0.1)

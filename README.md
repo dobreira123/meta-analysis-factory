@@ -74,3 +74,16 @@
 | 階段三 | `make_tables.py`、`make_prisma.py` | 從統計輸出直接產生 APA 表格（Markdown／Word）、描述統計與 PRISMA 流程圖 | 主分析 28 列、發表偏誤、敏感度、MASEM 表格與論文一致 |
 
 各工具的範例設定檔放在各 Skill 的 `scripts/examples/`，都是第一篇論文用的，換題目要依新研究改寫。
+
+## v2.2.1 修正（2026-12）
+
+依 Antigravity 對 v2.2 的交叉驗證結果修正，全部用第一篇論文的資料重驗：
+
+- `make_tables.py`：構念代碼含底線時（如 `AI_LIT`）路徑名稱可正確拆解；Q_between 保留前導 0（如 `0.012`）；樣本數中位數保留小數（如 `300.5`）。
+- `kappa_score.py`：κ 的信賴區間改用 Fleiss、Cohen 與 Everitt（1969）的漸近標準誤（與 SPSS 等軟體相同；以 bootstrap 驗證較接近）；作答表編號被改動或重複時會停止並列出編號。
+- `kappa_sample.py`：排除舊輪次時同時比對 DOI 與標題。
+- `run_masem.R`：間接效果檔只接受「名稱 = 路徑標籤的四則運算」，其他函式或未定義的名稱一律拒絕執行。
+- `run_moderator_analysis.py`：子群組 k ≤ 5 時提醒保守解讀。
+- `make_prisma.py`：階段標籤不再超出底色；找不到預設中文字型時，自動尋找系統已安裝的中文字型。
+- `SKILL.md`：調節分析、MASEM、自動產表三段完成後都要先暫停給使用者確認。
+- Windows 若 `Rscript` 找不到 metaSEM，請在系統終端機開 R 安裝套件，或設定 `R_LIBS_USER`。

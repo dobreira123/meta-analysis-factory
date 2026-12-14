@@ -52,6 +52,8 @@ python <SKILL_DIR>/scripts/run_moderator_analysis.py --input outputs/stats/04_an
 - 可比較的欄位：`outcome`（合併前的結果變項）、`source_type`（相關矩陣 vs. Fornell–Larcker 表）、`mod_<欄位>`。
 - 每個層級各自估計隨機效果模型，再以 $Q_{\text{between}}$ 檢定差異；同時屬於多個層級（如 `BI+CI`）或空白的效果量不參與比較，筆數記在 `excluded_mixed_or_blank`。
 - 檢定的配對很多時，個別顯著結果要保守解讀（多重比較）。
+- 任一層級 k ≤ 5 時，該層級的 τ² 估計不精確、檢定力低，要保守解讀並寫進研究限制（程式會提示筆數）。
+- **暫停**：把調節分析結果表交給使用者確認，再進入 3-D。
 
 ---
 
@@ -64,7 +66,9 @@ python <SKILL_DIR>/scripts/run_moderator_analysis.py --input outputs/stats/04_an
      --vars "IQ,PEOU,PU,TRUST,SAT,INT" --model outputs/masem/model_A.lavaan \
      --indirect outputs/masem/indirect_A.txt --name A --out-dir outputs/stats
    ```
-4. 先看 `masem_<name>_stage1_k.csv`：有任何一格 k = 0 時程式會停止，須刪減構念或拆成子模型；k 很小的格子要寫進研究限制。回報配適度（χ²、RMSEA、SRMR、CFI、TLI）與路徑係數，SRMR > .08 須照實說明。
+   - 間接效果檔每行只能寫「名稱 = 路徑標籤的四則運算」（例如 `ind_A_B_C = b_A_B * b_B_C`），出現其他函式或未定義的名稱時程式會拒絕執行。
+   - Windows 上若 `Rscript` 找不到 metaSEM（例如套件是在其他程式的虛擬化環境中安裝的），請在系統終端機開 R 安裝套件，或設定 `R_LIBS_USER` 指向套件所在資料夾。
+4. 先看 `masem_<name>_stage1_k.csv`：有任何一格 k = 0 時程式會停止，須刪減構念或拆成子模型；k 很小的格子要寫進研究限制。回報配適度（χ²、RMSEA、SRMR、CFI、TLI）與路徑係數，SRMR > .08 須照實說明。**暫停**回報使用者確認後，再進入 3-E。
 
 ---
 
@@ -78,6 +82,7 @@ python <SKILL_DIR>/scripts/make_prisma.py --spec outputs/prisma.json --out outpu
 - `labels.json` 把構念代碼換成論文用的名稱（範例：`<SKILL_DIR>/scripts/examples/labels.example.json`）。
 - `prisma.json` 的每個數字都必須來自輸出檔（篩選 PRISMA 統計、下載報告、`numbers.txt`），不可手打（範例：`examples/prisma.example.json`）。
 - 每次補進新研究重跑統計後，重新執行這兩支程式，再更新論文。
+- **暫停**：把產生的表格（Markdown 或 Word）與 PRISMA 圖交給使用者檢查，確認無誤後才進入 3-F 撰稿。
 
 ---
 

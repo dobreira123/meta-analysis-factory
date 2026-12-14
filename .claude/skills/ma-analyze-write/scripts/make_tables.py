@@ -43,7 +43,7 @@ TXT = {
            "n_R": "註：下三角為合併相關係數，上三角為提供該格的研究數 k。",
            "n_paths": "註：* p < .05，** p < .01，*** p < .001；中括號為 95% 信賴區間。",
            "n_ind": "註：95% 蒙地卡羅信賴區間（20,000 次抽樣）。",
-           "n_sub": "註：各層級分別估計隨機效果模型；Q_between 為組間異質性檢定。",
+           "n_sub": "註：各層級分別估計隨機效果模型；Q_between 為組間異質性檢定。任一層級 k ≤ 5 時，τ² 估計不精確、檢定力低，宜保守解讀。",
            "High": "大", "Medium": "中", "Low": "小"},
     "en": {"pair": "Construct pair", "k": "k", "N": "N", "r": "r", "ci": "95% CI", "Q": "Q", "I2": "I² (%)", "tau2": "τ²",
            "pi": "95% PI", "mag": "Magnitude", "egger": "Egger p", "fsn": "Fail-safe N", "thr": "Threshold 5k+10",
@@ -56,7 +56,7 @@ TXT = {
            "n_R": "Note. Lower triangle: pooled correlations; upper triangle: number of studies (k) per cell.",
            "n_paths": "Note. * p < .05, ** p < .01, *** p < .001; 95% CIs in brackets.",
            "n_ind": "Note. 95% Monte Carlo confidence intervals (20,000 draws).",
-           "n_sub": "Note. Separate random-effects model within each level; Q_between tests between-level heterogeneity.",
+           "n_sub": "Note. Separate random-effects model within each level; Q_between tests between-level heterogeneity. When any level has k ≤ 5, τ² is imprecise and power is low; interpret with caution.",
            "High": "Large", "Medium": "Medium", "Low": "Small"},
 }
 
@@ -74,6 +74,22 @@ def pval(x):
     if pd.isna(x) or x == "":
         return "—"
     return "< .001" if float(x) < .001 else apa(x, 3)
+
+
+def stat(x, d=3):
+    """Statistics that can exceed 1 (Q, chi-square) keep the leading zero (APA 7)."""
+    return "—" if pd.isna(x) or x == "" else f"{float(x):.{d}f}".replace("-", "−")
+
+
+def split_path(name, variables):
+    """b_<FROM>_<TO> -> (FROM, TO), using the model's variable list so codes containing '_' split correctly."""
+    body = name[2:] if name.startswith("b_") else None
+    if body is None:
+        return None
+    for i, ch in enumerate(body):
+        if ch == "_" and body[:i] in variables and body[i + 1:] in variables:
+            return body[:i], body[i + 1:]
+    return None
 
 
 def ci(a, b, d=3):
@@ -243,7 +259,7 @@ def main():
             row = [T.pair(x["pair"])]
             for lv in levels:
                 row += [int(x[f"{lv}_k"]), "—" if pd.isna(x.get(f"{lv}_r")) else f"{apa(x[f'{lv}_r'])} {ci(x[f'{lv}_LL'], x[f'{lv}_UL'])}"]
-            row += [apa(x["Q_between"]) if pd.notna(x["Q_between"]) else "—", pval(x["p_between"])]
+            row += [stat(x["Q_between"]), pval(x["p_between"])]
             rows.append(row)
         mod = os.path.splitext(os.path.basename(sf))[0].replace("subgroup_", "")
         mod = T.mods.get(mod, mod)
@@ -261,12 +277,14 @@ def main():
         p = pd.read_csv(f(f"masem_{mname}_stage2_paths.csv"), index_col=0)
         rows = []
         for n, x in p.iterrows():
-            mm = re.match(r"^b_([^_]+(?:_[^_]+)*)_([^_]+)$", n)
+            mm = split_path(n, v)
             if not mm:
+                if n.startswith("b_"):
+                    print(f"NOTE: path label {n!r} not of the form b_<FROM>_<TO> with FROM/TO in {v}; skipped in the table.")
                 continue
             pv = x["Pr(>|z|)"]
             star = "***" if pv < .001 else "**" if pv < .01 else "*" if pv < .05 else ""
-            rows.append([f"{T.name(mm.group(1))} → {T.name(mm.group(2))}", f"{apa(x.Estimate)}{star} {ci(x.lbound, x.ubound)}"])
+            rows.append([f"{T.name(mm[0])} → {T.name(mm[1])}", f"{apa(x.Estimate)}{star} {ci(x.lbound, x.ubound)}"])
         T.add(f"{t['t_paths']}（{t['model']} {mname}）" if args.lang == "zh" else f"{t['t_paths']} (Model {mname})",
               [t["path"], f"β {t['ci']}"], rows, t["n_paths"])
         if os.path.exists(f(f"masem_{mname}_indirect.csv")):
@@ -296,7 +314,7 @@ def main():
             per_study_n = a.groupby("study_id")["N"].max()
             lines += [f"studies_main = {a['study_id'].nunique()}", f"effects_main = {len(a)}",
                       f"N_total (sum of each study's largest N) = {int(per_study_n.sum()):,}",
-                      f"N_per_study median = {per_study_n.median():.0f}, min = {int(per_study_n.min())}, max = {int(per_study_n.max())}",
+                      f"N_per_study median = {f'{per_study_n.median():.1f}'.rstrip('0').rstrip('.')}, min = {int(per_study_n.min())}, max = {int(per_study_n.max())}",
                       f"multi_row_effects_collapsed = {int((a['n_rows'] > 1).sum())}"]
             if "source_type" in a.columns:
                 lines.append(f"source_type = {a['source_type'].value_counts().to_dict()}")
